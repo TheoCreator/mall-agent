@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mall-agent-svc
+  namespace: mall-prod
+  labels:
+    app: mall-agent
+spec:
+  type: ClusterIP   # 内网服务发现模式，外部网关流量统一经过 Ingress/ALB 路由
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    app: mall-agent

@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mall-agent-config
+  namespace: mall-prod
+data:
+  application-prod.yml: |
+    server:
+      port: 8080
+    spring:
+      application:
+        name: mall-agent
+      data:
+        redis:
+          host: redis-master.mall-prod.svc.cluster.local
+          port: 6379
+      rabbitmq:
+        host: rabbitmq.mall-prod.svc.cluster.local
+        username: agent_user
+    milvus:
+      host: milvus-proxy.mall-prod.svc.cluster.local
+      port: 19530
+    mall:
+      llm:
+        provider: minimax
+        temperature: 0.1
+        minimax:
+          base-url: "https://api.minimax.chat/v1"
+          api-key: "${MINIMAX_API_KEY}"
+          chat-model: "abab6.5s-chat"
+          embedding-model: "embo-01"

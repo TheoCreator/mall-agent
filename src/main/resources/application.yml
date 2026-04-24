@@ -1,0 +1,73 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: mall-agent
+
+  # 注意：RagAutoConfig 由 LangChain4jAutoConfig @Import 引入，不是 Boot AutoConfiguration，
+  # 不能写在 spring.autoconfigure.exclude（Boot 3.2 会报错）。按需检索请用 Tool + KnowledgeService。
+
+  # Redis 缓存配置 (热数据聊天记忆、动态滑动窗口存储)
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      
+  # RabbitMQ（未起 Broker 时请保持 enabled=false，否则会后台不断重连打日志）
+  rabbitmq:
+    enabled: ${MALL_RABBITMQ_ENABLED:false}
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+
+  # MySQL 数据库配置 (冷数据持久分析、存放 System Prompt 动态配置表)
+  datasource:
+    url: jdbc:mysql://localhost:3306/mall_agent?useUnicode=true&characterEncoding=utf-8&serverTimezone=GMT%2B8
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+# MyBatis Plus 配置规范
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+# 是否连接真实 Milvus。false 时使用进程内向量库，便于本地未起 Docker 时也能启动（商品检索为空数据）。
+# 使用 docker-compose 或其它方式已启动 Milvus 后，请改为 true 或设置环境变量 MALL_MILVUS_ENABLED=true
+mall:
+  # LLM 厂商切换：kimi（Moonshot OpenAI 兼容）| minimax。也可用 MALL_LLM_PROVIDER 环境变量覆盖。
+  llm:
+    provider: ${MALL_LLM_PROVIDER:kimi}
+    # false：不注册 EmbeddingModel，关闭 LangChain4j 自动 RAG 与 /v1/embeddings 调用；对话仅走 Kimi（适合免费 Key 未开向量）
+    embedding-enabled: ${MALL_EMBEDDING_ENABLED:false}
+    # 仅当 embedding-enabled=true 时生效：向量与对话可拆开（例如 Kimi 对话 + minimax 向量）
+    embedding-provider: ${MALL_LLM_EMBEDDING_PROVIDER:}
+    temperature: 0.3
+    log-requests: true
+    log-responses: true
+    kimi:
+      # 国内 Key 用 .cn；若 401/权限异常可试 https://api.moonshot.ai/v1（与控制台 Key 类型一致）
+      base-url: https://api.moonshot.cn/v1
+      api-key: ${KIMI_API_KEY:sk-raiUXyuk2R6kY55Sbm2Wz0rTCp3hPGO1lQBYXYPukbkWLAzv}
+      # 控制台已开通的模型；老账号可用 moonshot-v1-8k / moonshot-v1-32k
+      chat-model: kimi-k2.5
+      # 仅当 embedding-provider 为空（与对话同属 Kimi）时使用；若 Embedding 未对 Key 开放会报 The API you are accessing is not open
+      embedding-model: moonshot-v1-embedding-128
+    minimax:
+      base-url: https://api.minimax.chat/v1
+      api-key: ${MINIMAX_API_KEY:mock-minimax-key-12345}
+      chat-model: abab6.5s-chat
+      embedding-model: embo-01
+  milvus:
+    enabled: ${MALL_MILVUS_ENABLED:false}
+
+# Milvus 配置参数
+milvus:
+  host: localhost
+  port: 19530
+  collection:     # 推荐规范：区分产品库和知识大纲
+    fqa: fqa_knowledge
+    product: product_vector

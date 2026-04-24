@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mall-agent
+  namespace: mall-prod
+  labels:
+    app: mall-agent
+spec:
+  replicas: 3 # 生产基准保障3节点，结合 HPA 动态扩缩
+  selector:
+    matchLabels:
+      app: mall-agent
+  template:
+    metadata:
+      labels:
+        app: mall-agent
+    spec:
+      containers:
+        - name: mall-agent
+          image: registry.cn-hangzhou.aliyuncs.com/mall-sys/mall-agent:v1.0.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            # 核心安全操作：将大模型私钥提取入阿里云 KMS / Kubernetes Secrets，杜绝明文上生产
+            - name: MINIMAX_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mall-agent-secrets
+                  key: minimax-api-key
+          volumeMounts:
+            - name: config-volume
+              mountPath: /app/config/application-prod.yml
+              subPath: application-prod.yml
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits: # 防止 JVM 占用过高导致宿主机宕机
+              memory: "2Gi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /api/actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+      volumes:
+        - name: config-volume
+          configMap:
+            name: mall-agent-config

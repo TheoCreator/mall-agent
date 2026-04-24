@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # MySQL - 用于持久化 Agent 提示词模板及存储用户的历史聊天记录的长线底库
+  mysql:
+    image: mysql:8.0
+    container_name: mall-agent-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: mall_agent
+    networks:
+      - mall-net
+
+  # Redis - 用于大模型对话上下文的“高频短期限长滑动窗口”缓存
+  redis:
+    image: redis:7.0-alpine
+    container_name: mall-agent-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    networks:
+      - mall-net
+
+  # RabbitMQ - 接收原商城的商品库更改通知，供 Agent 进行 Milvus 增量覆写
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: mall-agent-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672" # MQ Web 管理后台端口
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    networks:
+      - mall-net
+
+  # Milvus Lite - RAG 文档与商品智能推荐的底座向量数据库
+  milvus-standalone:
+    image: milvusdb/milvus:v2.4.x-lite
+    container_name: mall-agent-milvus
+    ports:
+      - "19530:19530" # 客户端服务通信端口
+      - "9091:9091"   # 健康检查观测端口
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+    volumes:
+      - ./volumes/milvus:/var/lib/milvus
+    networks:
+      - mall-net
+
+networks:
+  mall-net:
+    driver: bridge

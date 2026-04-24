@@ -1,0 +1,15 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+log/
+logs/
+*.log
+
+# IntelliJ IDEA workspace
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# Environment Variables (Keep API Keys safe)
+.env
